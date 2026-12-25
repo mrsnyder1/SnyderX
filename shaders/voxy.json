@@ -1,0 +1,17 @@
+{
+    "version": 1,
+    "opaqueDrawBuffers": [1, 2, 3],
+    "translucentDrawBuffers": [1, 2, 3],
+    "uniforms": ["vxSky", "vxJitter", "viewWidth", "viewHeight", "frameCounter", "cameraPosition", "gbufferModelViewInverse", "vxProjInv"],
+    "samplers": [],
+    "blending": "off",
+    "excludeLodsFromVanillaDepth": true,
+    "taaOffset": "{
+        int n = frameCounter % 8 + 1;
+        float h2 = 0.0, h3 = 0.0, f = 0.5;
+        for (int k = n; k > 0; k /= 2) { h2 += f * float(k % 2); f *= 0.5; }
+        f = 1.0 / 3.0;
+        for (int k = n; k > 0; k /= 3) { h3 += f * float(k % 3); f /= 3.0; }
+        return (vec2(h2, h3) - 0.5) * 2.0 / vec2(viewWidth, viewHeight) * vxJitter;
+    }"
+}
