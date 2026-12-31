@@ -77,13 +77,12 @@ void airAt(vec2 uv, float linZ, bool sky, out vec4 fog, out vec4 cloud) {
 }
 
 // Shade where things meet: how much of the space right in front of a surface is filled by its surroundings.
-float contactShade(vec3 viewPos, vec3 n, float dist, float dither) {
+float contactShade(vec3 viewPos, vec3 n, float dist, float dither, int count) {
     float radius = 1.1 + dist * 0.016, open = 0.0;
     float turn = dither * TAU;
     vec3 origin = viewPos + n * (0.02 + dist * 0.0015);
-    const int COUNT = 10;
-    for (int i = 0; i < COUNT; i++) {
-        float u = (float(i) + fract(dither * 7.13 + 0.5)) / float(COUNT);
+    for (int i = 0; i < count; i++) {
+        float u = (float(i) + fract(dither * 7.13 + 0.5)) / float(count);
         float a = turn + float(i) * 2.39996, z = 1.0 - 1.7 * u, r = sqrt(max(1.0 - z * z, 0.0));
         vec3 d = normalize(vec3(cos(a) * r, sin(a) * r, z) + n * 1.02);
         vec3 p = origin + d * radius * mix(0.12, 1.0, fract(float(i) * 0.618 + dither));
@@ -93,7 +92,7 @@ float contactShade(vec3 viewPos, vec3 n, float dist, float dither) {
         float gap = d0 < 0.56 ? -1.0 : -p.z - sceneLinear(s.xy, d0);      // > 0: something lies in front of this point
         open += 1.0 - smoothstep(0.0, 0.03 + dist * 0.003, gap) * smoothstep(radius * 2.2, radius * 0.8, gap);
     }
-    return open / float(COUNT);
+    return open / float(count);
 }
 
 #ifdef VOXY
@@ -233,7 +232,7 @@ void main() {
     if (!hand) ao = pow(ao, 1.25);
 #ifdef CONTACT_SHADE
     if (!hand && dist < 260.0 && AMBIENT_OCCLUSION > 0.0) {
-        float c = contactShade(viewPos, mat3(gbufferModelView) * (isPlant(id) ? vec3(0.0, 1.0, 0.0) : N), dist, dither);
+        float c = contactShade(viewPos, mat3(gbufferModelView) * (isPlant(id) ? vec3(0.0, 1.0, 0.0) : N), dist, dither, foliage || dist > 90.0 ? 6 : 10);
         c = mix(1.0, saturate(c * 1.15), AMBIENT_OCCLUSION * smoothstep(260.0, 180.0, dist));
         ao *= c * c;
         selfShade *= mix(1.0, c, 0.45);
@@ -267,7 +266,9 @@ void main() {
         }
     }
     if (id == ID_SNOW) albedo *= 0.80;
-    if (id == ID_SAND && HAS_SKY) albedo *= mix(1.0, 0.40, night);      // dark, wet looking beaches at night
+    if (id == ID_SAND && HAS_SKY) albedo *= mix(1.0, 0.40, night * smoothstep(0.1, 0.5, lmSky));      // dark, wet looking beaches at night
+    // The air: in a cave neither the hour nor the weather changes it.
+    float airSky = HAS_SKY ? smoothstep(0.0, 0.2, max(lmSky, float(eyeBrightnessSmooth.y) / 240.0)) : 1.0;
     float roughness = sq(1.0 - smoothness);
     float NoV = max(dot(N, V), 1e-3);
 
@@ -278,7 +279,7 @@ void main() {
     if ((NoL > 0.0 || foliage) && (lmSky > 0.0 || hand || isEyeInWater == 1)) {
         vec3 sh;
         if (hand) sh = vec3(smoothstep(0.85, 1.0, lmSky));
-        else sh = shadowSoft(playerPos, foliage && NoL < 0.0 ? -N : N, lightDir, dither);
+        else sh = shadowSoft(playerPos, foliage && NoL < 0.0 ? -N : N, lightDir, dither, foliage || dist > 90.0 ? 6 : 12);
         // Skylight 0 means a closed room: the shadow map cannot see that far, the light map can.
         bool below = isEyeInWater == 1 && worldPos.y < SEA_LEVEL && !hand;
         float openSky = float(eyeBrightnessSmooth.y) / 240.0;
@@ -292,7 +293,7 @@ void main() {
 #if DAY_SKY == 1
         if (HAS_SKY && !hand && !below && night < 1.0) {
             float k = SKY_CAUSTICS * (1.0 - night) * (1.0 - rainStrength) * smoothstep(420.0, 140.0, dist);
-            if (k > 0.0) sh *= mix(1.0, 0.48 + 1.8 * skyCaustics(worldPos, lightDir, frameTimeCounter), k);
+            if (k > 0.0) sh *= mix(1.0, 0.48 + 1.8 * skyCaustics(worldPos, lightDir, frameTimeCounter, false), k);
             sh *= mix(1.0, lifeShadow(playerPos, lightDir), (1.0 - night) * (1.0 - 0.7 * rainStrength));
         }
 #endif
@@ -348,6 +349,7 @@ void main() {
         color = lavaSurface(worldPos, N, dist, N.y > 0.5 ? shoreDistance(playerPos) : 10.0, frameTimeCounter)
               / pow(max(texelFetch(exposure_sampler, ivec2(0), 0).r, 1.0), 0.85);
     } else if (id == ID_END_PORTAL) color = endPortal(playerPos, worldPos, dir, N, frameTimeCounter);
+    else if (isOre(id)) color += oreRadiance(id, albedo, emission);
     else if (emission > 0.001) color += emissiveRadiance(id, albedo * (IN_NETHER ? albedo + 0.12 : vec3(1.0)), emission) * (IN_NETHER ? 0.50 : 1.0);
 
     // ---- Life that shines in the dark ----
@@ -443,7 +445,7 @@ void main() {
             if (hit) {
                 vec3 hp = playerPos + N * 0.03 + R * t;
                 fallback = shadeVoxelHit(hp, hn, vox, lightDir, lightColor, sq(lmSky));
-                float fd = fogDensityFar(cameraPosition.y, rainStrength, night);
+                float fd = fogDensityFar(cameraPosition.y, rainStrength, night) * airSky;
                 float ft = exp(-fd * t);
                 fallback = fallback * ft + skyAverage() * (1.0 - ft) * 0.6;
             } else {
@@ -468,7 +470,7 @@ void main() {
         airAt(texcoord, -viewPos.z, false, fog, clouds);
         // Far land takes on the colours of the sky behind it, first in the shadows: aerial perspective like in a painting.
         if (dist > FOG_RANGE * 0.5) {
-            float fd = fogDensityFar(cameraPosition.y, rainStrength, night);
+            float fd = fogDensityFar(cameraPosition.y, rainStrength, night) * airSky;
             float ft = exp(-fd * 1.6 * (dist - FOG_RANGE * 0.5));
             vec3 air = HAS_SKY ? skyGradient(normalize(vec3(dir.x, max(dir.y, 0.04), dir.z)), sunDir) : skyAverage();
             color = color * ft + mix(air, skyAverage(), 0.35) * (1.0 - ft) * 0.9;

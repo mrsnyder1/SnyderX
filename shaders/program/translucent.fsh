@@ -53,7 +53,7 @@ vec3 envReflection(vec3 R, vec3 origin, vec3 N, float lmSky, vec3 lightDir, vec3
 #endif
         if (hit) {
             fallback = shadeVoxelHit(origin + R * t, hn, vox, lightDir, lightColor, sq(lmSky));
-            float ft = exp(-fogDensityFar(cameraPosition.y, rainStrength, night) * t);
+            float ft = exp(-fogDensityFar(cameraPosition.y, rainStrength, night) * (HAS_SKY ? smoothstep(0.0, 0.2, lmSky) : 1.0) * t);
             fallback = fallback * ft + skyAverage() * (1.0 - ft) * 0.6;
         } else fallback = skyPanorama(R) * smoothstep(0.3, 0.9, lmSky);
         env = mix(fallback, env, found);
@@ -121,6 +121,7 @@ void main() {
     float night = weights.x;
 
     bool water = id == ID_WATER;
+    float openAir = HAS_SKY ? smoothstep(0.0, 0.2, lmSky) : 1.0;            // 0 in a cave: no trace of the hour there
     bool glass = isGlass(id);
     bool pane = id == ID_GLASS_PANE || id == ID_STAINED_PANE;
 
@@ -198,15 +199,16 @@ void main() {
             vec3 bent = refract(-V, N, 1.333);
             if (isSky(refrUv, refrDepth) && HAS_SKY && bent.y > 0.0) transmit = skyPanorama(bent) + min(sunDisc(bent, sunDir), vec3(6.0)) * 0.6;
         } else {
-            vec3 absorb = mix(vec3(0.62, 0.115, 0.075), vec3(0.80, 0.20, 0.09), night);
+            vec3 absorb = mix(vec3(0.62, 0.115, 0.075), vec3(0.80, 0.20, 0.09), mix(0.5, night, openAir));
             float th = max(behindThick, 0.0);
             vec3 T = exp(-absorb * th);
             // Turquoise over the shallows, ultramarine over the deep.
             float shallow = exp(-th * 0.085);
             vec3 deep = mix(mood(M_WATER_DEEP), mood(M_WATER_SHALLOW), shallow) * (0.25 + 0.75 * skyVis) * (0.65 + 0.35 * maxOf(sunVis));
+            deep = mix(mix(vec3(0.0004, 0.0060, 0.0190), vec3(0.0010, 0.0280, 0.0400), shallow), deep, openAir);
             deep += vec3(0.02, 0.10, 0.12) * blockLight(playerPos, flatN, lmcoord.x) * 0.2;
             // At midday the swell plays between ultramarine and turquoise, like brush strokes.
-            float noonSea = summer();
+            float noonSea = summer() * openAir;
             if (noonSea > 0.001) deep *= mix(1.0, 0.72 + 0.62 * valueNoise(worldPos.xz * vec2(0.035, 0.11) + frameTimeCounter * 0.05), noonSea);
             transmit = behind * T + deep * (1.0 - T);
             // Waves of a boat: the side towards the light is bright, the other dark, and crests let more light through.
@@ -290,7 +292,7 @@ void main() {
     if (water && isEyeInWater != 1) color += waterMagic(worldPos, flatN, N, R, V, lightDir, lightColor, sunVis, ambient, weights, skyVis, dist, wake);
 
     // The air between the camera and this surface (the background already carries its own).
-    float airT = isEyeInWater == 1 ? 1.0 : exp(-fogDensityFar(cameraPosition.y, rainStrength, night) * dist * 0.6);
+    float airT = isEyeInWater == 1 ? 1.0 : exp(-fogDensityFar(cameraPosition.y, rainStrength, night) * openAir * dist * 0.6);
     vec3 surfaceOnly = color - transmit * (1.0 - F * specAmount);
     color = transmit * (1.0 - F * specAmount) + surfaceOnly * airT;
     // The sea of clouds in front of distant water.

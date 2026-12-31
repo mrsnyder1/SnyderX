@@ -40,6 +40,8 @@
 #define JUNGLE 1.00             // [0.00 0.50 0.75 1.00 1.25 1.50] Jungles: shafts of sunlight in teal mist, moss, golden sparks
 #define LAVA_GLOW 1.00          // [0.50 0.75 1.00 1.25 1.50 2.00] Brightness of the cracks in lava
 #define LIVING_GLOW 1.00        // [0.00 0.50 1.00 1.50 2.00] Flowers, mushrooms, mooshrooms and fish glow in the dark
+#define FLOWER_GLOW 1.00        // [0.00 0.25 0.50 0.75 1.00 1.50] Flowers glow in the dark (on top of Glowing Life)
+#define ORE_GLOW 1.00           // [0.00 0.50 0.75 1.00 1.50 2.00 3.00] The mineral in ores glows
 #define SEA_GLOW 1.00           // [0.00 0.50 1.00 1.50 2.00] Glowing sea floor and drifting lights under water
 #define NIGHT_SEA 1             // [0 1] Dark blue-green sea at night, so its lights stand out
 #define GLOW_SURF 1.00          // [0.00 0.50 1.00 1.50 2.00] Glowing surf at night

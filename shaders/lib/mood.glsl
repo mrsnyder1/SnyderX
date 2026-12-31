@@ -28,6 +28,8 @@ vec3 mood(int i) { return texelFetch(mood_sampler, ivec2(i, 0), 0).rgb; }
 vec4 moodWeights() { return texelFetch(mood_sampler, ivec2(M_WEIGHTS, 0), 0); }
 // How much of the anime summer midday there is right now: 0 except while the sun is high in a clear sky.
 float summer() { vec4 w = moodWeights(); return w.z * (1.0 - w.x) * (1.0 - w.w) * SUMMER * float(HAS_SKY); }
+// Caves and closed rooms do not know what time it is. eyeSky: how much sky reaches the camera, 0..1.
+float underground(float eyeSky) { return HAS_SKY ? 1.0 - smoothstep(0.02, 0.30, eyeSky) : 0.0; }
 vec3 sunlight() { return mood(M_SUN); }
 vec3 moonlight() { return mood(M_MOON); }
 vec3 skyIrradianceUp() { return mood(M_AMB_UP); }

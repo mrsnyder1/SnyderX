@@ -4,7 +4,8 @@
 
 #include "/lib/common.glsl"
 
-bool isEmitter(int id) { return (id >= ID_EMIT_FIRST && id <= ID_EMIT_LAST) || id == ID_PORTAL; }
+bool isOre(int id) { return id >= 100 && id <= 109; }        // stone with glowing specks: handled apart from the lamps
+bool isEmitter(int id) { return (id >= ID_EMIT_FIRST && id <= ID_EMIT_LAST && !isOre(id)) || id == ID_PORTAL; }
 bool isGlass(int id) { return id >= ID_GLASS && id <= ID_TINTED; }
 bool isMetal(int id) { return id >= ID_IRON && id <= ID_METAL_PART; }
 
@@ -51,6 +52,30 @@ vec3 emitterColor(int id) {
     }
     return vec3(1.00, 0.60, 0.30) * 1.5;
 }
+
+// Ores: the light of the mineral, and which part of the texture is mineral and not stone (told apart by its colour).
+vec3 oreColor(int id) {
+    switch (id) {
+        case 100: return vec3(1.00, 0.55, 0.32) * 0.55;
+        case 101: return vec3(1.00, 0.42, 0.20) * 0.65;
+        case 102: case 109: return vec3(1.00, 0.62, 0.12) * 0.90;
+        case 103: return vec3(1.00, 0.05, 0.03) * 1.00;
+        case 104: return vec3(0.08, 0.22, 1.00) * 1.10;
+        case 105: return vec3(0.15, 0.90, 1.00) * 1.00;
+        case 106: return vec3(0.08, 1.00, 0.28) * 0.95;
+        case 107: return vec3(1.00, 0.88, 0.76) * 0.45;
+    }
+    return vec3(1.00, 0.42, 0.22) * 0.55;      // ancient debris
+}
+float oreMask(int id, vec3 c) {
+    float l = maxOf(c), s = l - minOf(c);
+    if (id == 109) return smoothstep(0.30, 0.42, c.g);
+    if (id == 107) return smoothstep(0.38, 0.56, c.b);
+    if (id == 108) return smoothstep(0.40, 0.58, l) * 0.7;
+    vec2 e = id <= 101 ? vec2(0.10, 0.20) : vec2(0.17, 0.36);
+    return max(smoothstep(e.x, e.y, s), smoothstep(0.80, 0.92, l));
+}
+vec3 oreRadiance(int id, vec3 albedoLin, float mask) { return (pow(albedoLin, vec3(1.5)) * 0.62 + oreColor(id) * 0.13) * mask * ORE_GLOW; }
 
 // How much of an emitter's texture glows: flames and filaments only, the casing stays dark.
 float emissiveMask(int id, vec3 albedo) {

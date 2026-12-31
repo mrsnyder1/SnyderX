@@ -55,10 +55,11 @@ void main() {
         if (reach > 0.005) {
             vec2 halfRes = floor(screenSize() * 0.5);
             float dither = ign(gl_FragCoord.xy, frameCounter), sum = 0.0, wsum = 0.0;
+            float beside = 0.5 * smoothstep(0.02, 0.25, eyeSky);       // what lies outside of the picture is rock when in a cave
             for (int i = 0; i < 20; i++) {
                 float t = (float(i) + dither) / 20.0;
                 vec2 uv = mix(texcoord, kp, t);
-                if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { sum += 0.5 * (1.0 - 0.6 * t); wsum += 1.0 - 0.6 * t; continue; }
+                if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { sum += beside * (1.0 - 0.6 * t); wsum += 1.0 - 0.6 * t; continue; }
                 float open = texture(colortex9, clamp(uv * halfRes, vec2(0.5), halfRes - 0.5) / screenSize()).g;
                 float k = 1.0 - 0.6 * t;
                 sum += open * k; wsum += k;

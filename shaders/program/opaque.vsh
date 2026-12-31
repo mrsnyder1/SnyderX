@@ -55,7 +55,7 @@ void main() {
 #elif defined PROG_BLOCK
     matId = blockEntityId > 0 && blockEntityId < 200 ? blockEntityId : ID_BLOCK_ENTITY;
 #elif defined PROG_ENTITY
-    matId = entityId == ID_MOOSHROOM || entityId == ID_FISH || entityId == 67 ? entityId : ID_ENTITY;      // 67: flames
+    matId = entityId == ID_MOOSHROOM || entityId == ID_FISH || entityId == 67 || entityId == ID_SELF ? entityId : ID_ENTITY;      // 67: flames
 #elif defined PROG_HAND
     matId = ID_HAND;
 #elif defined PROG_EMISSIVE

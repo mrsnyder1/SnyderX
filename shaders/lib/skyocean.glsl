@@ -107,10 +107,28 @@ Sea seaNow(vec3 sunDir) {
 }
 vec3 inWater(Sea s, float way, float light) { return s.deep * (0.55 + 1.3 * light) * (1.0 - exp(-way * s.fall * 1.5)); }
 
+// The space each kind of animal needs through its whole stroke, measured from the shapes, with a little room.
+const vec3 BOX_LOW[7] = vec3[7](vec3(-0.62, -0.24, -0.39), vec3(-0.60, -0.16, -0.24), vec3(-0.59, -0.15, -0.21), vec3(-0.62, -0.17, -0.29), vec3(-0.54, -0.20, -0.60), vec3(-0.43, -0.22, -0.52), vec3(-0.29, -0.53, -0.29));
+const vec3 BOX_HIGH[7] = vec3[7](vec3(0.55, 0.16, 0.39), vec3(0.53, 0.27, 0.24), vec3(0.58, 0.22, 0.21), vec3(0.53, 0.23, 0.29), vec3(0.47, 0.20, 0.60), vec3(0.45, 0.18, 0.52), vec3(0.29, 0.45, 0.29));
+// Where a ray enters and leaves that box; x > y: it misses.
+vec2 boxSpan(vec3 ro, vec3 rd, int kind) {
+    vec3 inv = 1.0 / mix(rd, vec3(1e-6), lessThan(abs(rd), vec3(1e-6)));
+    vec3 a = (BOX_LOW[kind] - ro) * inv, b = (BOX_HIGH[kind] - ro) * inv, lo = min(a, b), hi = max(a, b);
+    return vec2(maxOf(lo), minOf(hi));
+}
+
+// Who could be seen in this direction? One bit for every body (24 in each number), drawn into a coarse map of the sky by prepare_c.csh.
+uvec4 lifeMask(vec3 dir) {
+    vec2 p = dir.xz / (abs(dir.x) + abs(dir.y) + abs(dir.z));
+    ivec2 c = ivec2(clamp((vec2(p.x + p.y, p.x - p.y) * 0.5 + 0.5) * vec2(64.0, 32.0), vec2(0.0), vec2(63.0, 31.0)));
+    return uvec4(texelFetch(life_sampler, c + ivec2(0, 16), 0) + 0.5);
+}
+
 // Nearest animal along the ray. Returns colour and how much of the pixel it covers; t = its distance.
-vec4 animals(vec3 dir, vec3 sunDir, Sea sea, float time, float pixel, out float t) {
+vec4 animals(uvec4 who, vec3 dir, vec3 sunDir, Sea sea, float time, float pixel, out float t) {
     vec4 best = vec4(0.0); t = 1e9;
-    for (int i = 0; i < ANIMALS; i++) {
+    for (int word = 0; word < 3; word++) for (uint left = word < 2 ? who[word] : who.z & 63u; left != 0u; left &= left - 1u) {
+        int i = word * 24 + findLSB(left);
         vec4 a = texelFetch(life_sampler, ivec2(i, 0), 0);
         float along = dot(a.xyz, dir), size = a.w * 0.60;
         float miss = dot(a.xyz, a.xyz) - along * along;
@@ -123,7 +141,9 @@ vec4 animals(vec3 dir, vec3 sunDir, Sea sea, float time, float pixel, out float 
         int kind = int(uk.w + 0.5);
         mat3 m = mat3(fw.xyz, uk.xyz, cross(fw.xyz, uk.xyz));                    // animal to world
         vec3 ro = -a.xyz * m / a.w, rd = dir * m;
-        float s = (along - half_) / a.w, end = (along + half_) / a.w;
+        vec2 span = boxSpan(ro, rd, kind);
+        float s = max((along - half_) / a.w, span.x), end = min((along + half_) / a.w, span.y);
+        if (s > end) continue;
         float near = 1e9, at = s, px = pixel * along / a.w;
         for (int k = 0; k < 40; k++) {
             float d = animalShape(ro + rd * s, kind, fw.w);
@@ -215,9 +235,10 @@ vec4 jelly(vec3 ro, vec3 rd, float s, float end, float ph, int id, float dither,
 }
 
 // All jellyfish in front of tMax, laid over the colour behind them.
-vec3 jellies(vec3 col, vec3 dir, vec3 sunDir, Sea sea, float tMax, float t0, float light, float dither, float pixel, inout float body) {
+vec3 jellies(uint who, vec3 col, vec3 dir, vec3 sunDir, Sea sea, float tMax, float t0, float light, float dither, float pixel, inout float body) {
     // Far ones first: three passes over distance bands keep overlapping ones in order.
-    for (int band = 2; band >= 0; band--) for (int i = 0; i < JELLIES; i++) {
+    for (int band = who == 0u ? -1 : 2; band >= 0; band--) for (uint left = who; left != 0u; left &= left - 1u) {
+        int i = findLSB(left);
         vec4 a = texelFetch(life_sampler, ivec2(ANIMALS + i, 0), 0);
         float along = dot(a.xyz, dir), size = a.w * 0.60;
         int mine = along < 520.0 ? 0 : along < 800.0 ? 1 : 2;
@@ -228,7 +249,10 @@ vec3 jellies(vec3 col, vec3 dir, vec3 sunDir, Sea sea, float tMax, float t0, flo
         if (gone <= 0.0 || along - half_ > tMax) continue;
         vec4 fw = texelFetch(life_sampler, ivec2(ANIMALS + i, 1), 0); vec3 u = texelFetch(life_sampler, ivec2(ANIMALS + i, 2), 0).xyz;
         mat3 m = mat3(fw.xyz, u, cross(fw.xyz, u));
-        vec4 j = jelly(-a.xyz * m / a.w, dir * m, max(along - half_, 0.0) / a.w, min(along + half_, tMax) / a.w, fw.w, i, dither, pixel * along / a.w);
+        vec2 span = boxSpan(-a.xyz * m / a.w, dir * m, 6);
+        float s0 = max(max(along - half_, 0.0) / a.w, span.x), s1 = min(min(along + half_, tMax) / a.w, span.y);
+        if (s0 > s1) continue;
+        vec4 j = jelly(-a.xyz * m / a.w, dir * m, s0, s1, fw.w, i, dither, pixel * along / a.w);
         j *= gone;
         if (j.a <= 0.002) continue;
         float way = max(along - t0, 0.0);
@@ -241,9 +265,10 @@ vec3 jellies(vec3 col, vec3 dir, vec3 sunDir, Sea sea, float tMax, float t0, flo
 }
 
 // Schools: every fish is a small silhouette with a beating tail.
-vec4 schools(vec3 dir, Sea sea, float time, float pixel, float tMax, out float t) {
+vec4 schools(uint who, vec3 dir, Sea sea, float time, float pixel, float tMax, out float t) {
     vec4 best = vec4(0.0); t = 1e9;
-    for (int s = 0; s < SCHOOLS; s++) {
+    for (uint left = who; left != 0u; left &= left - 1u) {
+        int s = findLSB(left);
         vec4 c = texelFetch(life_sampler, ivec2(s, 3), 0);
         float along = dot(c.xyz, dir);
         if (along < 0.0 || along - c.w > tMax || dot(c.xyz, c.xyz) - along * along > c.w * c.w) continue;
@@ -334,13 +359,14 @@ vec3 oceanSky(vec3 air, vec3 cam, vec3 dir, vec3 sunDir, float time, float dithe
     if (alive && SKY_LIFE > 0) {
         vec3 look = normalize(dir + vec3(g.x, 0.0, g.y) * 0.016);
         float ta, tf;
-        vec4 a = animals(look, sunDir, sea, time, pixel, ta);
+        uvec4 who = lifeMask(look);
+        vec4 a = animals(who, look, sunDir, sea, time, pixel, ta);
         vec4 f = vec4(0.0);
-        if (SKY_LIFE > 1) f = schools(look, sea, time, pixel, a.a > 0.5 ? ta : 1e9, tf);
+        if (SKY_LIFE > 1) f = schools((who.z >> 15) | (who.w << 9), look, sea, time, pixel, a.a > 0.5 ? ta : 1e9, tf);
         body = max(a.a, f.a);
         if (a.a > 0.0) { float way1 = max(ta - t0, 0.0); col = mix(col, a.rgb * exp(-way1 * sea.fall * 0.55) + inWater(sea, way1 * 0.40, light), a.a); }
         if (f.a > 0.0) { float way1 = max(tf - t0, 0.0); col = mix(col, f.rgb * exp(-way1 * sea.fall * 0.55) + inWater(sea, way1 * 0.40, light), f.a * 0.9); }
-        col = jellies(col, look, sunDir, sea, a.a > 0.5 ? ta : 1e9, t0, light, dither, pixel, body);
+        col = jellies((who.z >> 6) & 511u, col, look, sunDir, sea, a.a > 0.5 ? ta : 1e9, t0, light, dither, pixel, body);
     }
 
     // Beams of sunlight: samples along the ray, each followed up to the surface.
@@ -372,26 +398,4 @@ vec3 oceanSky(vec3 air, vec3 cam, vec3 dir, vec3 sunDir, float time, float dithe
     return mix(air, col, cover);
 }
 
-// Shadow of the large animals on the ground: soft, because the light has come a long way through water.
-float lifeShadow(vec3 playerPos, vec3 lightDir) {
-    float shade = 0.0;
-    if (SKY_LIFE == 0 || lightDir.y < 0.12) return 1.0;
-    for (int k = 0; k < BIG_ANIMALS + 6; k++) {
-        int i = k < BIG_ANIMALS ? k : k + 24;                                    // then the last whales and the giant rays
-        vec4 a = texelFetch(life_sampler, ivec2(i, 0), 0);
-        vec3 q = a.xyz - playerPos;
-        float along = dot(q, lightDir);
-        q -= lightDir * along;
-        if (dot(q, q) > a.w * a.w * 0.42) continue;
-        vec3 f = texelFetch(life_sampler, ivec2(i, 1), 0).xyz;
-        f -= lightDir * dot(f, lightDir);
-        float fl = max(length(f), 0.3), x = dot(q, f) / (fl * fl) / a.w;
-        float y = length(q - f * x * a.w) / a.w;
-        float wide = (i >= 16 && i < 24) || i >= 50 ? 0.34 : 0.10;
-        float body = smoothstep(1.18, 0.62, length(vec2(x / 0.50, y / wide)));
-        float fins = i >= 16 && i != 48 && i != 49 ? 0.0 : 0.7 * smoothstep(0.050, 0.015, abs(x + 0.20 + y * 0.55)) * smoothstep(0.34, 0.16, y);
-        shade = max(shade, max(body, fins) * smoothstep(LIFE_AREA * 0.49, LIFE_AREA * 0.40, length(a.xz)));
-    }
-    return 1.0 - 0.80 * shade;
-}
 #endif

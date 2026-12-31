@@ -56,11 +56,12 @@ void main() {
         if (id == ID_LAVA && IN_NETHER) emit = vec3(1.00, 0.110, 0.014) * 1.70;      // whole seas of it: a deep red glow is plenty
         emit *= BLOCKLIGHT_STRENGTH;
     }
+    if (isOre(id)) emit = oreColor(id) * 0.28 * ORE_GLOW * BLOCKLIGHT_STRENGTH;
     // Flowers, mushrooms and corals tint the ground around them.
-    if (vox != 0u && isLiving(id)) {
+    if (isLiving(id)) {
         vec3 c = voxelColor(vox);
         if (id == ID_FLOWER || id == ID_TALL_FLOWER) c.g = min(c.g, max(c.r, c.b));       // without the stem
-        emit = livingTint(id, c, vec3(v - VOXEL_HALF + cameraPositionInt) + 0.5) * 0.16 * LIVING_GLOW * BLOCKLIGHT_STRENGTH;
+        emit = livingTint(id, c, vec3(v - VOXEL_HALF + cameraPositionInt) + 0.5) * 0.16 * LIVING_GLOW * BLOCKLIGHT_STRENGTH * (isBloom(id) ? FLOWER_GLOW : 1.0);
     }
 #endif
     vec3 light = vec3(0.0);
@@ -95,6 +96,13 @@ void main() {
         // Glowing surf lights up the beach at night.
         if (id == ID_WATER && HAS_SKY && shore > 0.62) {
             float night = smoothstep(-0.02, -0.18, dot(normalize(sunPosition), normalize(upPosition)));
+            // Not on lakes in caves: look for a roof.
+            if (night > 0.0) for (int i = 1; i < 48; i++) {
+                ivec3 q = v + ivec3(0, i, 0);
+                if (!inVolume(q)) break;
+                uint above = texelFetch(voxel_sampler, q, 0).r;
+                if (voxelSolid(above) && !isLeaves(voxelId(above))) { night = 0.0; break; }
+            }
             emit += vec3(0.010, 0.130, 1.00) * 0.16 * GLOW_SURF * night * smoothstep(0.6, 0.9, shore);
         }
 #endif

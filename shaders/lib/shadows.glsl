@@ -63,7 +63,8 @@ vec3 shadowSimple(vec3 playerPos) {
 }
 
 // Soft shadow for a surface. normal in player space, lightDir towards the sun or moon.
-vec3 shadowSoft(vec3 playerPos, vec3 normal, vec3 lightDir, float dither) {
+// taps: 12, or 6 where the surface is so uneven or so far away that nobody could tell.
+vec3 shadowSoft(vec3 playerPos, vec3 normal, vec3 lightDir, float dither, int taps) {
     float NoL = dot(normal, lightDir);
     float tb;
     vec4 c = shadowProjection * (shadowModelView * vec4(playerPos, 1.0));
@@ -94,15 +95,16 @@ vec3 shadowSoft(vec3 playerPos, vec3 normal, vec3 lightDir, float dither) {
     float radiusUv = penumbra / (2.0 * shadowDistance) / f;
 
     vec3 sum = vec3(0.0);
-    for (int k = 0; k < 12; k++) {
+    for (int k = 0; k < taps; k++) {
         // Four samples spread over the whole disc first: if they agree, this is no edge and the rest would say the same.
-        if (k == 4 && nb > 5.5 && maxOf(sum) < 0.002) return vec3(0.0);
+        if (k == 4 && nb > 4.5 && maxOf(sum) < 0.002) return vec3(0.0);
+        if (k == 4 && minOf(sum) > 3.998) return vec3(1.0);
         int i = (k * 5) % 12;
         float a = (float(i) + 0.5) / 12.0;
         vec2 o = R * vec2(cos(a * 30.0), sin(a * 30.0)) * sqrt(a) * radiusUv;
         sum += shadowTap(vec3(s.xy + o, s.z - 0.00004));
     }
-    return sum / 12.0;
+    return sum / float(taps);
 }
 #endif
 

@@ -1,6 +1,7 @@
 // SnyderX - where every animal of the ocean in the sky is right now. Written once a frame by prepare.csh.
 // Row 0: position from the camera, length. Row 1: forward, phase of the swimming stroke. Row 2: up, kind.
 // Row 3: middle and radius of a school. Row 4: its heading, 1 = circling. Rows 5 and on: its fish.
+#define WEB_WRITE
 #include "/lib/skylight.glsl"
 layout(rgba32f) uniform image2D life_img;
 // How far every body has moved off its own way to keep clear of the others (row 0) and how fast (row 1), what it wants to do next (row 4), and where that turns its head (row 3). Kept between frames.
@@ -113,6 +114,22 @@ void steer(float dt, bool moving, int groups, int turn_) {
     }
 }
 
+// One fish of a school, from the middle of the school.
+void placeFish(int s, int i, float t) {
+    float g = 60.0 + float(s), head = lifeHash(g, 1.0) * TAU, size = mix(85.0, 150.0, lifeHash(g, 2.0));
+    vec3 d = vec3(cos(head), 0.0, sin(head));
+    float n = float(s * SCHOOL_FISH + i);
+    vec3 h = vec3(lifeHash(n, 21.0), lifeHash(n, 22.0), lifeHash(n, 23.0)), q;
+    if (s % 2 == 0) {
+        float r = size * (0.30 + 0.70 * sqrt(h.y)), a = h.x * TAU + t * 20.0 / r;
+        q = vec3(cos(a) * r, (h.z - 0.5) * size * 0.75 + 8.0 * sin(a * 3.0 + n), sin(a) * r);
+    } else {
+        float along = (h.x - 0.5) * 2.0 * size;
+        q = d * along + vec3(-d.z, 0.0, d.x) * ((h.y - 0.5) * size * 0.7 + 14.0 * sin(t * 0.5 + along * 0.03)) + vec3(0.0, (h.z - 0.5) * size * 0.45 + 9.0 * sin(t * 0.4 + along * 0.022), 0.0);
+    }
+    imageStore(life_img, ivec2(i, 5 + s), vec4(q, 9.0 + 7.0 * fract(h.x * 17.0)));
+}
+
 void writeLife(vec3 cam, float t) {
     // Humpback whales, one with a calf at her side.
     swim(0, 1.0, vec3(0.0), 0, 270.0, 17.0, 160.0, 130.0, 210.0, 0.85, cam, t);
@@ -150,18 +167,9 @@ void writeLife(vec3 cam, float t) {
         bodyA[me] = ring ? vec4(d * 0.60, 0.42) * size : vec4(d * 0.80, 0.40) * size;
         bodyB[me] = ring ? vec4(vec3(-d.z, 0.0, d.x) * 0.60, 0.42) * size : bodyA[me];
         imageStore(life_img, ivec2(s, 4), vec4(d, ring ? 1.0 : 0.0));
-        for (int i = 0; i < SCHOOL_FISH; i++) {
-            float n = float(s * SCHOOL_FISH + i);
-            vec3 h = vec3(lifeHash(n, 21.0), lifeHash(n, 22.0), lifeHash(n, 23.0)), q;
-            if (ring) {
-                float r = size * (0.30 + 0.70 * sqrt(h.y)), a = h.x * TAU + t * 20.0 / r;
-                q = vec3(cos(a) * r, (h.z - 0.5) * size * 0.75 + 8.0 * sin(a * 3.0 + n), sin(a) * r);
-            } else {
-                float along = (h.x - 0.5) * 2.0 * size;
-                q = d * along + vec3(-d.z, 0.0, d.x) * ((h.y - 0.5) * size * 0.7 + 14.0 * sin(t * 0.5 + along * 0.03)) + vec3(0.0, (h.z - 0.5) * size * 0.45 + 9.0 * sin(t * 0.4 + along * 0.022), 0.0);
-            }
-            imageStore(life_img, ivec2(i, 5 + s), vec4(q, 9.0 + 7.0 * fract(h.x * 17.0)));
-        }
+#ifndef FISH_APART
+        for (int i = 0; i < SCHOOL_FISH; i++) placeFish(s, i, t);
+#endif
     }
 
     // Keep clear of each other. After a jump in time everybody first finds a free place.

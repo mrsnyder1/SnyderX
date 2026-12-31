@@ -49,11 +49,12 @@ void main() {
     outColor = vec4(light * mix(vec3(1.0), albedo, 0.3), alpha);
 #else
     vec3 sun = lightColor * shadowSimple(playerPos + normalize(normal) * 0.1) * 0.6;
-    vec3 light = skyIrradianceUp() * max(sky, 0.2) * 0.8 + skyAverage() * 0.5 + lamps + sun;
+    float open = HAS_SKY ? smoothstep(0.0, 0.2, lmcoord.y) : 1.0;           // 0 in a cave: no trace of the hour there
+    vec3 light = mix(vec3(0.050, 0.060, 0.090), skyIrradianceUp() * max(sky, 0.2) * 0.8 + skyAverage() * 0.5 + sun, open) + lamps;
     vec3 color = albedo * light * INV_PI;
     // Fully lit particles (flames, lava sparks, glowing dust) shine by themselves.
     if (lmcoord.x > 0.99) color += albedo * smoothstep(0.5, 0.9, maxOf(albedo)) * 3.0;
-    float airT = exp(-fogDensityFar(cameraPosition.y, rainStrength, night) * length(playerPos));
+    float airT = exp(-fogDensityFar(cameraPosition.y, rainStrength, night) * open * length(playerPos));
     color = color * airT + skyAverage() * (1.0 - airT) * 0.85;
 #ifdef PROG_PARTICLES
     // The dark smoke over an End portal becomes coloured sparks.

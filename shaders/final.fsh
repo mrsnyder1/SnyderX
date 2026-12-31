@@ -12,6 +12,8 @@ uniform sampler2D exposure_sampler;
 uniform float viewWidth;
 uniform float viewHeight;
 uniform int frameCounter;
+uniform int isEyeInWater;
+uniform ivec2 eyeBrightnessSmooth;
 
 layout(location = 0) out vec4 outColor;
 
@@ -54,19 +56,22 @@ void main() {
 #else
     vec3 color = sharpened(texcoord);
 #endif
-    vec4 w = moodWeights();
+    // Below the ground the finish is always the same, whatever the sun does.
+    float cave = isEyeInWater == 1 ? 0.0 : underground(float(eyeBrightnessSmooth.y) / 240.0);
+    vec4 w = mix(moodWeights(), vec4(0.5, 0.0, 0.0, 0.0), cave);
+    float noon = summer() * (1.0 - cave);
     float exposure = texelFetch(exposure_sampler, ivec2(0), 0).r;
     vec3 bloom = texture(colortex7, texcoord * 0.5).rgb;
     // The glow of a dream: lights bleed softly over everything around them (screen blend keeps the darks deep).
     float amount = mix(0.10, 0.24, w.x) * DREAM_GLOW;
-    exposure *= 1.0 + 0.10 * summer();
+    exposure *= 1.0 + 0.10 * noon;
     color *= exposure; bloom *= exposure;
     color = mix(color, bloom, amount * 0.45) + max(bloom - mix(0.35, 0.08, w.x), 0.0) * amount * 0.9;
 
-    color = finish(color, w);
+    color = finish(color, w, noon);
 
     vec2 d = (texcoord - 0.5) * vec2(viewWidth / viewHeight, 1.0);
-    color *= mix(vec3(1.0), vec3(0.50, 0.54, 0.66), saturate(pow(dot(d, d) * 0.80, 1.5)) * VIGNETTE * (1.0 - 0.65 * summer()));
+    color *= mix(vec3(1.0), vec3(0.50, 0.54, 0.66), saturate(pow(dot(d, d) * 0.80, 1.5)) * VIGNETTE * (1.0 - 0.65 * noon));
 
     color = linearToSrgb(color);
     color += (ign(gl_FragCoord.xy, frameCounter) - 0.5) / 255.0;

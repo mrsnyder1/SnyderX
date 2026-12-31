@@ -10,6 +10,7 @@ const ivec3 workGroups = ivec3(1, 1, 1);
 
 layout(rgba16f) uniform image2D mood_img;
 #if DAY_SKY == 1
+#define FISH_APART             // prepare_a.csh places the fish
 #include "/lib/skylife_write.glsl"
 uniform vec3 cameraPosition;
 #endif

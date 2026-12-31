@@ -77,6 +77,7 @@ uniform float endDim;
 #define ID_FISH         205
 #define ID_FRAME        206     // the frame around the block you look at
 #define ID_BOAT         207
+#define ID_SELF         208     // the player you control, in third person
 
 bool isPlant(int id) { return id == ID_PLANT || id == ID_TALL_PLANT || id == ID_FLOWER || id == ID_TALL_FLOWER || id == ID_MUSHROOM || id == ID_CORAL || id == ID_COLUMN || id == ID_KELP; }
 bool isLeaves(int id) { return id == ID_LEAVES || id == ID_SPRUCE || id == ID_CHERRY || id == ID_BIRCH; }

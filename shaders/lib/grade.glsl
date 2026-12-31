@@ -7,7 +7,7 @@
 // Straight up to the shoulder, then easing towards 1.
 vec3 shoulder(vec3 x) { const float s = 0.52; return mix(x, s + (1.0 - s) * (1.0 - exp(-(x - s) / (1.0 - s))), step(s, x)); }
 
-vec3 finish(vec3 c, vec4 w) {
+vec3 finish(vec3 c, vec4 w, float noon) {
     vec3 per = shoulder(c);
     float peak = maxOf(c);
     vec3 hue = c * (shoulder(vec3(peak)).x / max(peak, 1e-5));
@@ -15,7 +15,6 @@ vec3 finish(vec3 c, vec4 w) {
     c = mix(per, hue, 0.55);
     // Vibrance: dull colours gain more than those already pure.
     float y = luminance(c), sat = (maxOf(c) - minOf(c)) / max(maxOf(c), 1e-4);
-    float noon = summer();
     c = max(mix(vec3(y), c, 1.0 + VIBRANCE * (mix(0.42, 0.14, sat) + 0.10 * noon)), 0.0);
     // Split tone.
     float lo = 1.0 - smoothstep(0.0, 0.22, y), hi = smoothstep(0.30, 0.95, y);

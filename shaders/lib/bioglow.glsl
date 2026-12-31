@@ -3,6 +3,7 @@
 #define BIOGLOW_GLSL
 #include "/lib/common.glsl"
 
+bool isBloom(int id) { return id == ID_FLOWER || id == ID_TALL_FLOWER; }
 bool isLiving(int id) { return id == ID_FLOWER || id == ID_TALL_FLOWER || (id >= ID_MUSHROOM && id <= ID_CORAL_BLOCK) || id == ID_MOOSHROOM || id == ID_FISH; }
 vec3 rainbow(float h) { vec3 c = 0.5 + 0.5 * cos(TAU * (h + vec3(0.0, 0.67, 0.33))); return c * c; }
 
@@ -28,7 +29,7 @@ vec3 livingGlow(int id, vec3 c, vec3 wp, float dark, float time) {
     float power = id == ID_FISH ? 1.5 : id == ID_MOOSHROOM ? 0.85 : id == ID_SHROOM_BLOCK || id == ID_CORAL_BLOCK ? 0.40 : 1.15;
     // A mooshroom keeps its red coat, faintly lit; its pale patches and the dots on its mushrooms carry the colours.
     if (id == ID_MOOSHROOM) power = mix(1.7, 0.55, smoothstep(0.25, 0.65, (hi - minOf(c)) / max(hi, 0.02)));
-    return livingTint(id, c, wp) * ((id == ID_FISH ? 0.05 : 0.12) + 1.1 * hi * hi) * part * pulse * power * dark * LIVING_GLOW;
+    return livingTint(id, c, wp) * ((id == ID_FISH ? 0.05 : 0.12) + 1.1 * hi * hi) * part * pulse * power * dark * LIVING_GLOW * (isBloom(id) ? FLOWER_GLOW : 1.0);
 }
 
 // ---- The sea floor: anemones of glowing threads, each with a bright bead at its tip ----

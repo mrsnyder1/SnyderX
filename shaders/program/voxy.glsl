@@ -37,7 +37,7 @@ void voxy_emitFragment(VoxyFragmentParameters p) {
 
     float smoothness, f0, metal;
     builtinMaterial(id, albedo, smoothness, f0, metal);
-    float emission = isEmitter(id) ? emissiveMask(id, albedo) : 0.0;
+    float emission = isEmitter(id) ? emissiveMask(id, albedo) : isOre(id) ? oreMask(id, albedo) : 0.0;
     outAlbedo = vec4(albedo, ao);
     outNormal = vec4(encodeNormal(N), lm);
     outMaterial = vec4(smoothness, metal > 0.5 ? 1.0 : min(f0, 0.89), emission, float(id) / 255.0);

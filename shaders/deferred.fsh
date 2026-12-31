@@ -70,9 +70,11 @@ void main() {
     vec3 sunDir = normalize(mat3(gbufferModelViewInverse) * sunPosition);
     vec3 lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     vec3 lightColor = sunDir.y > 0.0 ? sunlight() : moonlight();
-    float night = moodWeights().x;
-    float rain = rainStrength;
     float eyeSky = float(HAS_SKY) * float(eyeBrightnessSmooth.y) / 240.0;
+    float outside = HAS_SKY ? smoothstep(0.0, 0.12, eyeSky) : 1.0;         // no sun, night or rain in the air of a cave
+    float night = moodWeights().x * outside;
+    float rain = rainStrength * outside;
+    lightColor *= outside;
     vec3 ambient = skyAverage() * mix(0.15, 1.0, eyeSky);
     float phase = phaseMie(dot(dir, lightDir)) * LIGHT_SHAFTS;
 
@@ -99,7 +101,7 @@ void main() {
         vec3 lit = shadowSimple(p);
         vec3 sun = lightColor * lit * phase;
 #if DAY_SKY == 1
-        if (HAS_SKY && night < 1.0) sun *= mix(1.0, 0.10 + 3.0 * skyCaustics(p + cameraPosition, lightDir, frameTimeCounter), min(SKY_CAUSTICS, 1.0) * (1.0 - night) * (1.0 - rain));
+        if (HAS_SKY && night < 1.0 && maxOf(sun) > 0.0) sun *= mix(1.0, 0.10 + 3.0 * skyCaustics(p + cameraPosition, lightDir, frameTimeCounter, true), min(SKY_CAUSTICS, 1.0) * (1.0 - night) * (1.0 - rain));
 #endif
         float inside;
         vec3 lamp = volumeLight(p, inside) * (IN_NETHER ? 0.06 : 0.35) * LAMP_HAZE;

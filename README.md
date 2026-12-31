@@ -12,6 +12,8 @@ A dreamlike fantasy shader pack for Minecraft Java Edition, made for [Iris](http
 
 ![Boat wake](images/boat_wake.jpg)
 
+> **PC only:** SnyderX needs a Windows or Linux PC with a reasonably modern graphics card. It does not work on phones or tablets (including apps that run Java Edition on Android) or on Macs, because their graphics support lacks functions the shader needs.
+
 ## Features
 
 - Painted skies that follow the sun: coral and gold clouds in the morning and evening, a bright summer sky at midday
@@ -20,12 +22,15 @@ A dreamlike fantasy shader pack for Minecraft Java Edition, made for [Iris](http
 - Optional daytime ocean above the world, with whales, manta rays, jellyfish and more
 - Special atmosphere in jungles and dark forests
 - Glowing flowers, mushrooms, fish, corals and sea floor at night
+- Glowing ores that softly light the cave around them
 - Glowing surf, boat wakes and turquoise water
 - Colored light from torches, lanterns and lava
 - Works with [Voxy](https://modrinth.com/mod/voxy)
 
 ## Requirements
 
+- A Windows or Linux PC. Phones, tablets and Macs are not supported.
+- Minecraft Java Edition 1.21.4 or newer (see the tested versions below).
 - Iris 1.8 or newer, with Sodium. OptiFine is not supported.
 
 | Tested on | Iris | Sodium |
@@ -44,4 +49,4 @@ It was also tested on Minecraft 1.21.4, and with Voxy 0.2.16 on 1.21.11 (with So
 
 ## Settings
 
-Almost everything can be adjusted in the shader options. **Sky** has the day and night skies, **Magic** the glowing effects and biome looks, and **Lighting** the shadows and lamps. If you need more speed, pick a lower profile first.
+Almost everything can be adjusted in the shader options. **Sky** has the day and night skies, **Magic** the glowing effects and biome looks, and **Lighting** the shadows and lamps. Don't want the flowers or ores to glow? Set **Magic > Glowing Flowers** or **Glowing Ores** to 0. If you need more speed, pick a lower profile first.

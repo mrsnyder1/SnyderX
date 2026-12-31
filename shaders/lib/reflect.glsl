@@ -86,7 +86,7 @@ vec3 shadeVoxelHit(vec3 hitPos, vec3 hitNormal, uint vox, vec3 lightDir, vec3 li
     if (isEmitter(id)) return emissiveRadiance(id, albedo, 1.0);
     vec3 surface = hitPos + hitNormal * 0.04;
     float NoL = max(dot(hitNormal, lightDir), 0.0);
-    vec3 direct = NoL > 0.0 ? lightColor * NoL * shadowSimple(surface + hitNormal * 0.1) : vec3(0.0);
+    vec3 direct = NoL > 0.0 ? lightColor * NoL * shadowSimple(surface + hitNormal * 0.1) * (HAS_SKY ? smoothstep(0.0, 0.06, skyAmount) : 1.0) : vec3(0.0);
     float inside;
     vec3 lamp = volumeLight(hitPos + hitNormal * 0.55, inside);
     vec3 sky = skyIrradiance(hitNormal) * skyAmount;

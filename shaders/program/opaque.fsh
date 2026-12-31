@@ -111,6 +111,7 @@ void main() {
     builtinMaterial(id, albedo.rgb, smoothness, f0, metal);
     float emission = 0.0;
     if (isEmitter(id)) emission = emissiveMask(id, albedo.rgb);
+    else if (isOre(id)) emission = oreMask(id, tex.rgb);
 #if defined PROG_EMISSIVE
     emission = 1.0;
 #endif

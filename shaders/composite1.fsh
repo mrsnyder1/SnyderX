@@ -8,6 +8,9 @@ in vec2 texcoord;
 uniform sampler2D colortex0;
 uniform sampler2D colortex6;
 uniform sampler2D depthtex0;
+uniform sampler2D depthtex1;
+uniform sampler2D colortex3;
+uniform vec3 relativeEyePosition;      // from the head of the player to the camera
 
 /* RENDERTARGETS: 6 */
 layout(location = 0) out vec4 outHistory;
@@ -68,7 +71,12 @@ void main() {
             prevUv = texcoord + (c.xy / c.w * 0.5 + 0.5 - uv);
         } else {
             vec3 p = viewToPlayer(sceneToView(uv, closest));
-            prevUv = texcoord + (reproject(p) - uv);
+            if (int(texelFetch(colortex3, closestPx, 0).a * 255.0 + 0.5) == ID_SELF && texelFetch(depthtex1, closestPx, 0).r == closest) {
+                // Your own body in third person travels with the camera, which circles around its head.
+                vec3 q = p + relativeEyePosition - transpose(mat3(gbufferPreviousModelView)) * vec3(0.0, 0.0, length(relativeEyePosition));
+                vec4 c = gbufferPreviousProjection * vec4(mat3(gbufferPreviousModelView) * q + gbufferPreviousModelView[3].xyz, 1.0);
+                prevUv = texcoord + (c.xy / c.w * 0.5 + 0.5 - uv);
+            } else prevUv = texcoord + (reproject(p) - uv);
         }
     }
     bool offscreen = any(lessThan(prevUv, vec2(0.0))) || any(greaterThan(prevUv, vec2(1.0)));
