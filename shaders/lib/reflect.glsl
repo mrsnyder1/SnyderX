@@ -25,7 +25,7 @@ vec3 traceFar(sampler2D depthTex, vec3 viewPos, vec3 viewDir, float len) {
 
 // Screen space ray march. Returns the hit uv in xy and 1 in z on a hit.
 vec3 traceScreen(sampler2D depthTex, vec3 viewPos, vec3 viewDir, float dither, int steps) {
-    float len = 220.0;
+    float len = 120.0;
     if (viewDir.z > 0.0) len = min(len, (-near * 1.5 - viewPos.z) / viewDir.z);
     if (len <= 0.05) return vec3(0.0);
 #ifdef VOXY
@@ -45,25 +45,24 @@ vec3 traceScreen(sampler2D depthTex, vec3 viewPos, vec3 viewDir, float dither, i
     if (pixels < 1.0) return vec3(0.0);
     // Steps grow along the ray: fine near the surface, coarse far away.
     float prevT = 0.0;
-    for (int i = 0; i < steps; i++) {
-        float t = pow((float(i) + dither) / float(steps), 1.6);
+    int maxS = min(steps, 20);
+    for (int i = 0; i < maxS; i++) {
+        float t = pow((float(i) + dither) / float(maxS), 1.6);
         vec3 p = a + delta * t;
         if (t * pixels < 3.0) { prevT = t; continue; }
         float scene = texture(depthTex, p.xy).r;
         if (scene < p.z) {
             float rayLin = linearDepth(p.z), sceneLin = linearDepth(scene);
-            float thickness = max(0.35, rayLin * 0.06) + length(delta.xy) * 0.0;
+            float thickness = max(0.35, rayLin * 0.06);
             if (rayLin - sceneLin < thickness) {
-                // Refine between the last two samples.
                 float lo = prevT, hi = t;
-                for (int j = 0; j < 5; j++) {
+                for (int j = 0; j < 3; j++) {
                     float mid = 0.5 * (lo + hi);
                     vec3 q = a + delta * mid;
                     if (texture(depthTex, q.xy).r < q.z) hi = mid; else lo = mid;
                 }
                 vec3 q = a + delta * hi;
-                if (texture(depthTex, q.xy).r >= 1.0) return vec3(0.0);
-                return vec3(q.xy, 1.0);
+                return texture(depthTex, q.xy).r >= 1.0 ? vec3(0.0) : vec3(q.xy, 1.0);
             }
         }
         prevT = t;

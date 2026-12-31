@@ -27,10 +27,8 @@ layout(location = 1) out vec4 outNormal;
 layout(location = 2) out vec4 outMaterial;
 
 #if defined PROG_TERRAIN
-// Brightness of the texture at a place on this face, never reaching into its neighbours on the atlas. Holes count as deep.
-float texHeight(vec2 uv, float lod, float hole) {
-    vec2 h = max(texHalf - 0.5 / vec2(textureSize(gtexture, 0)), vec2(0.0));
-    vec4 t = textureLod(gtexture, clamp(uv, texMid - h, texMid + h), lod);
+float texHeight(vec2 uv, float hole, vec2 lim) {
+    vec4 t = textureLod(gtexture, clamp(uv, texMid - lim, texMid + lim), 0.0);
     return t.a < 0.1 ? hole : luminance(t.rgb);
 }
 #endif
@@ -55,27 +53,23 @@ void main() {
 #if defined PROG_TERRAIN
     // Texture depth: lights and darks of a texture move apart around its own average, and its bright parts stand out as relief.
     bool leafy = isLeaves(matId), plant = isPlant(matId);
-    vec2 px = fwidth(texcoord) * vec2(textureSize(gtexture, 0));
+    vec2 texSz = vec2(textureSize(gtexture, 0)), e = 1.0 / texSz;
+    vec2 px = fwidth(texcoord) * texSz;
     float texLod = max(log2(max(max(px.x, px.y), 1e-4)), 0.0);
     float nearBy = 1.0 - smoothstep(1.0, 3.0, texLod);
     vec2 slope = vec2(0.0);
     if (TEXTURE_DEPTH + FOLIAGE_SHADE > 0.0 && !isEmitter(matId) && matId != ID_LAVA && texLod < 3.0) {
-        float sum = 0.0, n = 0.0;
-        for (int i = 0; i < 4; i++) {
-            vec4 t = textureLod(gtexture, texMid + texHalf * (vec2(i & 1, i >> 1) - 0.5), 3.0);      // a quarter of the texture each
-            sum += luminance(t.rgb) * t.a; n += t.a;
-        }
-        float mean = n > 0.5 ? sum / n : luminance(tex.rgb);
+        vec4 avg = textureLod(gtexture, texMid, 4.0);
+        float mean = avg.a > 0.1 ? luminance(avg.rgb) : luminance(tex.rgb);
         float ratio = clamp((luminance(tex.rgb) + 0.03) / (mean + 0.03), 0.4, 1.9);
         float k = leafy || plant ? 0.75 * FOLIAGE_SHADE : (normal.y > 0.9 && albedo.g > max(albedo.r, albedo.b) * 1.12 ? 0.22 : 0.42) * TEXTURE_DEPTH;
         albedo.rgb = saturate(albedo.rgb * pow(ratio, k));
-        // The hollows between leaves lie in shade.
         if (leafy) ao *= mix(1.0, mix(0.42, 1.0, smoothstep(0.60, 1.12, ratio)), saturate(FOLIAGE_SHADE));
         if (!plant && nearBy > 0.0) {
-            vec2 e = 1.0 / vec2(textureSize(gtexture, 0));
+            vec2 lim = max(texHalf - 0.5 * e, vec2(0.0));
             float hole = leafy ? mean * 0.45 : mean;
-            slope = vec2(texHeight(texcoord + vec2(e.x, 0.0), 0.0, hole) - texHeight(texcoord - vec2(e.x, 0.0), 0.0, hole),
-                         texHeight(texcoord + vec2(0.0, e.y), 0.0, hole) - texHeight(texcoord - vec2(0.0, e.y), 0.0, hole)) / (mean + 0.15);
+            slope = vec2(texHeight(texcoord + vec2(e.x, 0.0), hole, lim) - texHeight(texcoord - vec2(e.x, 0.0), hole, lim),
+                         texHeight(texcoord + vec2(0.0, e.y), hole, lim) - texHeight(texcoord - vec2(0.0, e.y), hole, lim)) / (mean + 0.15);
             slope = clamp(slope, -0.8, 0.8) * nearBy * (leafy ? 0.60 * FOLIAGE_SHADE : 0.38 * TEXTURE_DEPTH);
         }
     }

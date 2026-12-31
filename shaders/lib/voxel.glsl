@@ -58,7 +58,8 @@ bool traceVoxels(vec3 origin, vec3 dir, float maxDist, out float t, out vec3 hit
     vec3 tMax = (vec3(cell) + ahead - p) * inv;
     t = 0.0; hitNormal = vec3(0.0); hitVoxel = 0u;
     if (!inVolume(cell)) return false;
-    for (int i = 0; i < 160; i++) {
+    maxDist = min(maxDist, 48.0);
+    for (int i = 0; i < 64; i++) {
         vec3 m;
         ivec3 brick = cell >> 3;
         if (texelFetch(brick_sampler, brick, 0).r == 0u) {

@@ -44,7 +44,7 @@ vec3 envReflection(vec3 R, vec3 origin, vec3 N, float lmSky, vec3 lightDir, vec3
     vec3 env = vec3(0.0);
     float found = 0.0;
     if (ss.z > 0.5) { env = texture(colortex4, ss.xy).rgb; found = screenEdgeFade(ss.xy); }
-    if (found < 0.999) {
+    if (found < 0.85) {
         vec3 fallback;
         float t; vec3 hn; uint vox;
         bool hit = false;
@@ -295,9 +295,9 @@ void main() {
     color = transmit * (1.0 - F * specAmount) + surfaceOnly * airT;
     // The sea of clouds in front of distant water.
 #if CLOUDS == 1 && CLOUD_SEA > 0
-    if (HAS_SKY && dist > 85.0 && isEyeInWater == 0 && (cameraPosition.y > CU_BASE || dist * length(V.xz) > seaBegin(cameraPosition.y))) {
+    if (HAS_SKY && dist > 85.0 && isEyeInWater == 0 && cameraPosition.y > SEA_LEVEL && (cameraPosition.y > CU_BASE || dist * length(V.xz) > seaBegin(cameraPosition.y))) {
         float cd;
-        vec4 cl = renderClouds(cameraPosition, -V, dist, sunDir, frameTimeCounter, dither, 40, true, cd);
+        vec4 cl = renderClouds(cameraPosition, -V, dist, sunDir, frameTimeCounter, dither, 20, true, cd);
         color = color * cl.a + cl.rgb;
     }
 #endif

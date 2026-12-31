@@ -55,12 +55,12 @@ void main() {
         if (reach > 0.005) {
             vec2 halfRes = floor(screenSize() * 0.5);
             float dither = ign(gl_FragCoord.xy, frameCounter), sum = 0.0, wsum = 0.0;
-            for (int i = 0; i < 20; i++) {
-                float t = (float(i) + dither) / 20.0;
+            for (int i = 0; i < 12; i++) {
+                float t = (float(i) + dither) / 12.0;
                 vec2 uv = mix(texcoord, kp, t);
-                if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { sum += 0.5 * (1.0 - 0.6 * t); wsum += 1.0 - 0.6 * t; continue; }
-                float open = texture(colortex9, clamp(uv * halfRes, vec2(0.5), halfRes - 0.5) / screenSize()).g;
                 float k = 1.0 - 0.6 * t;
+                if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { sum += 0.5 * k; wsum += k; continue; }
+                float open = texture(colortex9, clamp(uv * halfRes, vec2(0.5), halfRes - 0.5) / screenSize()).g;
                 sum += open * k; wsum += k;
             }
             float beam = sum / wsum;
@@ -72,8 +72,8 @@ void main() {
         // Blue wisps in the dark forest, golden sparks and fireflies in the jungle.
         float pix = 1.4 / (screenSize().y * gbufferProjection[1][1]), g = jungle / (wood + jungle);
         vec3 tintA = mix(vec3(0.05, 0.50, 1.00), vec3(1.00, 0.62, 0.12), g), tintB = mix(vec3(0.22, 0.82, 1.00), vec3(0.62, 1.00, 0.20), g);
-        vec3 wisps = woodWisps(cameraPositionInt, cameraPositionFract, dir, min(dist, 95.0), pix, frameTimeCounter, 17, true, tintA, tintB)
-                   + woodWisps(cameraPositionInt, cameraPositionFract, dir, min(dist, 50.0), pix, frameTimeCounter, 22, false, tintA, tintB);
+        vec3 wisps = woodWisps(cameraPositionInt, cameraPositionFract, dir, min(dist, 95.0), pix, frameTimeCounter, 12, true, tintA, tintB)
+                   + woodWisps(cameraPositionInt, cameraPositionFract, dir, min(dist, 50.0), pix, frameTimeCounter, 14, false, tintA, tintB);
         color += wisps * (wood * DARK_FOREST * mix(1.0, 0.7, w.x) + jungle * JUNGLE * mix(0.60, 0.95, w.x)) * (1.0 - 0.5 * w.w);
     }
     if (MOTES > 0.0 && max(wood, jungle) < 0.5 && isEyeInWater == 0 && w.w < 0.9)

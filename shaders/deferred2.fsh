@@ -56,32 +56,31 @@ layout(location = 1) out vec4 copyOut;
 
 // Depth aware upsampling of the half resolution fog and clouds.
 void airAt(vec2 uv, float linZ, bool sky, out vec4 fog, out vec4 cloud) {
-    vec2 halfRes = floor(screenSize() * 0.5), full = screenSize();
+    vec2 full = screenSize(), halfRes = floor(full * 0.5);
+    vec2 invFull = 1.0 / full, invHalf = 1.0 / halfRes;
     vec2 p = uv * halfRes - 0.5;
     vec2 base = floor(p), f = p - base;
     fog = vec4(0.0); cloud = vec4(0.0);
-    float wsum = 0.0;
+    float wsum = 0.0, invLin = 20.0 / max(linZ, 1.0);
     for (int i = 0; i < 4; i++) {
         vec2 o = vec2(i & 1, i >> 1);
         vec2 c = clamp(base + o + 0.5, vec2(0.5), halfRes - 0.5);
-        float dz = texture(depthtex0, c / halfRes).r;
+        vec2 huv = c * invHalf, fuv = c * invFull;
+        float dz = texture(depthtex0, huv).r;
         float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) + 1e-3;
-        bool open = isSky(c / halfRes, dz);
-        if (sky) w *= open ? 1.0 : 1e-3;
-        else w *= open ? 1e-3 : 1.0 / (1e-2 + abs(sceneLinear(c / halfRes, dz) - linZ) / max(linZ, 1.0) * 20.0);
-        fog += texture(colortex5, c / full) * w;
-        cloud += texture(colortex8, c / full) * w;
+        bool open = isSky(huv, dz);
+        w *= sky ? (open ? 1.0 : 1e-3) : (open ? 1e-3 : 1.0 / (1e-2 + abs(sceneLinear(huv, dz) - linZ) * invLin));
+        fog += texture(colortex5, fuv) * w;
+        cloud += texture(colortex8, fuv) * w;
         wsum += w;
     }
     fog /= wsum; cloud /= wsum;
 }
 
-// Shade where things meet: how much of the space right in front of a surface is filled by its surroundings.
 float contactShade(vec3 viewPos, vec3 n, float dist, float dither) {
-    float radius = 1.1 + dist * 0.016, open = 0.0;
-    float turn = dither * TAU;
+    float radius = 1.1 + dist * 0.016, open = 0.0, turn = dither * TAU;
     vec3 origin = viewPos + n * (0.02 + dist * 0.0015);
-    const int COUNT = 10;
+    const int COUNT = 6;
     for (int i = 0; i < COUNT; i++) {
         float u = (float(i) + fract(dither * 7.13 + 0.5)) / float(COUNT);
         float a = turn + float(i) * 2.39996, z = 1.0 - 1.7 * u, r = sqrt(max(1.0 - z * z, 0.0));
@@ -90,7 +89,7 @@ float contactShade(vec3 viewPos, vec3 n, float dist, float dither) {
         vec3 s = viewToScreen(p);
         if (p.z > -0.05 || any(lessThan(s.xy, vec2(0.0))) || any(greaterThan(s.xy, vec2(1.0)))) { open += 1.0; continue; }
         float d0 = texture(depthtex0, s.xy).r;
-        float gap = d0 < 0.56 ? -1.0 : -p.z - sceneLinear(s.xy, d0);      // > 0: something lies in front of this point
+        float gap = d0 < 0.56 ? -1.0 : -p.z - sceneLinear(s.xy, d0);
         open += 1.0 - smoothstep(0.0, 0.03 + dist * 0.003, gap) * smoothstep(radius * 2.2, radius * 0.8, gap);
     }
     return open / float(COUNT);
@@ -232,18 +231,17 @@ void main() {
     float selfShade = foliage ? mix(1.0, ao, 0.75) : mix(1.0, ao, 0.20);
     if (!hand) ao = pow(ao, 1.25);
 #ifdef CONTACT_SHADE
-    if (!hand && dist < 260.0 && AMBIENT_OCCLUSION > 0.0) {
+    if (!hand && dist < 64.0 && AMBIENT_OCCLUSION > 0.0) {
         float c = contactShade(viewPos, mat3(gbufferModelView) * (isPlant(id) ? vec3(0.0, 1.0, 0.0) : N), dist, dither);
-        c = mix(1.0, saturate(c * 1.15), AMBIENT_OCCLUSION * smoothstep(260.0, 180.0, dist));
+        c = mix(1.0, saturate(c * 1.15), AMBIENT_OCCLUSION * smoothstep(64.0, 40.0, dist));
         ao *= c * c;
         selfShade *= mix(1.0, c, 0.45);
     }
 #endif
-    // Meadows and treetops are never one even green: broad patches, lighter and darker, warmer and cooler.
-    if (id < ID_ENTITY && !hand && HAS_SKY && TEXTURE_DEPTH > 0.0) {
+    if (id < ID_ENTITY && !hand && HAS_SKY && TEXTURE_DEPTH > 0.0 && dist < 96.0) {
         float g = saturate((albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 0.01) * 3.0) * min(TEXTURE_DEPTH, 1.0);
         if (g > 0.004) {
-        float a = valueNoise(worldPos.xz * 0.11) * 0.6 + valueNoise(worldPos.xz * 0.43 + worldPos.y * 0.3) * 0.4, b = valueNoise(worldPos.xz * 0.045 + 40.0);
+        float a = valueNoise(worldPos.xz * 0.11), b = valueNoise(worldPos.xz * 0.045 + 40.0);
         albedo *= mix(vec3(1.0), (0.72 + 0.56 * a) * mix(vec3(0.90, 1.0, 1.10), vec3(1.12, 1.0, 0.85), b), g);
         }
     }
@@ -278,7 +276,7 @@ void main() {
     if ((NoL > 0.0 || foliage) && (lmSky > 0.0 || hand || isEyeInWater == 1)) {
         vec3 sh;
         if (hand) sh = vec3(smoothstep(0.85, 1.0, lmSky));
-        else sh = shadowSoft(playerPos, foliage && NoL < 0.0 ? -N : N, lightDir, dither);
+        else sh = shadowSoft(playerPos, foliage && NoL < 0.0 ? -N : N, lightDir, ign(gl_FragCoord.xy));
         // Skylight 0 means a closed room: the shadow map cannot see that far, the light map can.
         bool below = isEyeInWater == 1 && worldPos.y < SEA_LEVEL && !hand;
         float openSky = float(eyeBrightnessSmooth.y) / 240.0;
@@ -379,7 +377,7 @@ void main() {
         ivec3 vc = ivec3(floor(playerToVoxel(playerPos + N * 0.5)));
         // Only the surface of water has faces, so its inside is empty here: look upwards for the surface.
         bool wet = isEyeInWater == 1 && worldPos.y < SEA_LEVEL;
-        for (int i = 0; i < 24 && !wet; i++) {
+        for (int i = 0; i < 12 && !wet; i++) {
             uint nb = readVoxel(vc + ivec3(0, i, 0));
             if (voxelId(nb) == ID_WATER) wet = true;
             else if (voxelSolid(nb)) break;
@@ -433,7 +431,7 @@ void main() {
                 found = screenEdgeFade(ss.xy) * screenEdgeFade(prev);
             }
         }
-        if (found < 0.999) {
+        if (found < 0.85) {
             vec3 fallback;
             float t; vec3 hn; uint vox;
             bool hit = false;

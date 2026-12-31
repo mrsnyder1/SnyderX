@@ -46,14 +46,16 @@ void main() {
     vec3 m1 = vec3(0.0), m2 = vec3(0.0);
     float closest = 1.0;
     ivec2 closestPx = px;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-        ivec2 q = clamp(px + ivec2(x, y), ivec2(0), ivec2(screenSize()) - 1);
+    ivec2 sz = ivec2(screenSize()) - 1;
+    const ivec2 offs[5] = ivec2[5](ivec2(0, 0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    for (int i = 0; i < 5; i++) {
+        ivec2 q = clamp(px + offs[i], ivec2(0), sz);
         vec3 c = toYCoCg(squash(texelFetch(colortex0, q, 0).rgb));
         m1 += c; m2 += c * c;
         float d = texelFetch(depthtex0, q, 0).r;
         if (d < closest) { closest = d; closestPx = q; }
     }
-    m1 /= 9.0; m2 /= 9.0;
+    m1 *= 0.2; m2 *= 0.2;
     vec3 sigma = sqrt(max(m2 - m1 * m1, 0.0));
 
     vec2 prevUv;

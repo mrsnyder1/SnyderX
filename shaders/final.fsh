@@ -56,7 +56,7 @@ void main() {
 #endif
     vec4 w = moodWeights();
     float exposure = texelFetch(exposure_sampler, ivec2(0), 0).r;
-    vec3 bloom = texture(colortex7, texcoord * 0.5).rgb;
+    vec3 bloom = texture(colortex7, texcoord * 0.25).rgb;
     // The glow of a dream: lights bleed softly over everything around them (screen blend keeps the darks deep).
     float amount = mix(0.10, 0.24, w.x) * DREAM_GLOW;
     exposure *= 1.0 + 0.10 * summer();

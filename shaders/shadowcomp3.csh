@@ -1,7 +1,7 @@
 #version 430
 // SnyderX - ripples, step 2 of 2: the surface moves, and boats press it down (B -> A).
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
-const ivec3 workGroups = ivec3(32, 32, 1);
+const ivec3 workGroups = ivec3(16, 16, 1);
 #include "/lib/common.glsl"
 #include "/lib/ripples.glsl"
 uniform sampler2D ripple_sampler_b;
