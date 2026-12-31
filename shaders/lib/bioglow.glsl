@@ -42,7 +42,7 @@ vec3 anemones(vec3 wp, vec3 pp, vec3 ax, vec3 ay, vec3 N, vec3 toEye, float dist
     float wide = 1.0 / (1.0 + sq(dist / 13.0));          // far away the threads melt into sparks instead of vanishing
     vec3 sum = vec3(0.0);
     vec2 lean = V.xy / max(V.z, 0.22);
-    const int SHELLS = 11;
+    const int SHELLS = 7;
     // Where colonies grow: large quiet areas, and a few dense gardens. Each region leans to a colour of its own.
     float region = valueNoise(uv * 0.075 + seed * 1.7), local = valueNoise(uv * 0.31 + seed + 60.0);
     float colony = smoothstep(0.42, 0.68, region * 0.55 + local * 0.45);

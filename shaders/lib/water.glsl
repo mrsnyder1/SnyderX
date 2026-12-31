@@ -4,14 +4,13 @@
 #include "/lib/common.glsl"
 
 float waveHeight(vec2 p, float time) {
-    float h = 0.0, a = 0.050, f = 0.28;
+    float h = 0.0, a = 0.056, f = 0.28;
     vec2 dir = vec2(0.8, 0.6);
-    p += vec2(valueNoise(p * 0.13 + time * 0.05), valueNoise(p * 0.13 + 40.0)) * 3.0;
-    for (int i = 0; i < 6; i++) {
-        float ph = dot(p, dir) * f + time * (0.9 + 0.30 * float(i));
-        h += a * (1.0 - abs(sin(ph)));
+    p += (valueNoise(p * 0.13 + time * 0.05) - 0.5) * 3.0;
+    for (int i = 0; i < 4; i++) {
+        h += a * (1.0 - abs(sin(dot(p, dir) * f + time * (0.9 + 0.30 * float(i)))));
         dir = mat2(0.62, 0.785, -0.785, 0.62) * dir;
-        f *= 1.72; a *= 0.56;
+        f *= 1.85; a *= 0.52;
     }
     h += (valueNoise(p * 1.9 + time * 0.6) - 0.5) * 0.026;
     return h * WATER_WAVES;
@@ -45,7 +44,7 @@ vec2 surf(vec2 p, float d, float time) {
     power *= smoothstep(9.3, 4.5, d) * (0.55 + 0.6 * valueNoise(p * 0.10 + id * 7.0));
     float edge = smoothstep(0.0, 0.02, u) * smoothstep(0.13, 0.035, u);
     vec2 lp = p * 1.25 + vec2(warp * 0.4, time * 0.08);
-    float net = max(lace(lp), lace(lp * 2.3 + 5.0) * 0.75);
+    float net = d < 5.0 ? max(lace(lp), lace(lp * 2.3 + 5.0) * 0.75) : lace(lp);
     float body = smoothstep(0.02, 0.06, u) * exp(-u * 2.4);
     float foam = body * (0.30 + 0.95 * net * net);
     // A thin line where the water touches the land, always there.
@@ -82,7 +81,7 @@ vec3 sunSparks(vec2 p, vec3 pp, float time) {
         vec2 q = p / size, c = floor(q), u = q - c;
         vec2 b = abs(u - 0.5);
         float fade = smoothstep(0.5, 0.36, max(b.x, b.y)) * (k == 0 ? 1.0 - f : f);
-        int many = int(clamp(0.6 / slant, 1.0, 6.0));                         // flat cells far away hold several
+        int many = int(clamp(0.6 / slant, 1.0, 3.0));
         for (int i = 0; i < many; i++) {
             vec2 r = hash22(c + 13.0 * (l0 + float(k)) + float(i) * 57.0), o = hash22(c.yx + float(i) * 31.0 + 5.0 + l0 + float(k));
             vec2 at = 0.15 + 0.7 * o;

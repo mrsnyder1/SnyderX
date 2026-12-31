@@ -156,20 +156,11 @@ vec3 endSky(vec3 dir, float time) {
 }
 
 #ifndef NO_PANORAMA
-// Panorama of the sky with clouds, upper hemisphere; filled a few rows per frame by prepare1.csh.
 uniform sampler2D pano_sampler;
-const vec2 PANO = vec2(768.0, 256.0);
 vec2 panoUv(vec3 dir) { return vec2(atan(dir.z, dir.x) / TAU + 0.5, sqrt(saturate(asin(clamp(dir.y, 0.0, 1.0)) / (0.5 * PI)))); }
 vec3 skyPanorama(vec3 dir) {
     vec2 uv = panoUv(normalize(vec3(dir.x, max(dir.y, 0.002), dir.z)));
-    vec2 p = uv * PANO - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
-    vec3 s[4];
-    for (int k = 0; k < 4; k++) {
-        ivec2 q = i + ivec2(k & 1, k >> 1);
-        q.x = (q.x + int(PANO.x)) % int(PANO.x); q.y = clamp(q.y, 0, int(PANO.y) - 1);
-        s[k] = texelFetch(pano_sampler, q, 0).rgb;
-    }
-    return mix(mix(s[0], s[1], f.x), mix(s[2], s[3], f.x), f.y);
+    return textureLod(pano_sampler, vec2(uv.x, clamp(uv.y, 0.5 / 128.0, 127.5 / 128.0)), 0.0).rgb;
 }
 #endif
 

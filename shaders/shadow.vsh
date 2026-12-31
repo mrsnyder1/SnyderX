@@ -42,13 +42,13 @@ void main() {
             bool partial = faceDist < 0.49;
             if (id <= 0) id = at_midBlock.w > 0.5 ? ID_EMIT_LAST : ID_SOLID;
             vec3 color = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * gl_Color.rgb;
-            color = blossom(id, color, playerPos + cameraPosition);
-    {
-        float j = jungleTint(gl_Color.rgb);
-        if (j > 0.0) color = mix(color, jungleGround(color, playerPos + cameraPosition), j);
-        float g = woodTint(gl_Color.rgb);
-        if (g > 0.0) color = mix(color, woodGround(color, playerPos + cameraPosition), g);
-    }
+            if (isLeaves(id)) color = blossom(id, color, playerPos + cameraPosition);
+            if (gl_Color.g > gl_Color.r) {
+                float j = jungleTint(gl_Color.rgb);
+                if (j > 0.0) color = mix(color, jungleGround(color, playerPos + cameraPosition), j);
+                float g = woodTint(gl_Color.rgb);
+                if (g > 0.0) color = mix(color, woodGround(color, playerPos + cameraPosition), g);
+            }
             imageAtomicMax(voxel_img, v, packVoxel(id, color, partial));
         }
     }

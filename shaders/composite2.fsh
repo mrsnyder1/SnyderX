@@ -1,5 +1,5 @@
 #version 430 compatibility
-// SnyderX - the glow, at half resolution (scale.composite2 = 0.5), from the mip chain of the image. Out: colortex7.
+// SnyderX - the glow, at quarter resolution (scale.composite2 = 0.25), from the mip chain of the image. Out: colortex7.
 #include "/lib/common.glsl"
 
 const bool colortex6MipmapEnabled = true;
@@ -15,11 +15,9 @@ layout(location = 0) out vec4 outBloom;
 vec3 tent(vec2 uv, float lod) {
     vec2 t = exp2(lod) / vec2(viewWidth, viewHeight);
     vec3 c = textureLod(colortex6, uv, lod).rgb * 4.0;
-    c += (textureLod(colortex6, uv + vec2(t.x, 0.0), lod).rgb + textureLod(colortex6, uv - vec2(t.x, 0.0), lod).rgb
-        + textureLod(colortex6, uv + vec2(0.0, t.y), lod).rgb + textureLod(colortex6, uv - vec2(0.0, t.y), lod).rgb) * 2.0;
-    c += textureLod(colortex6, uv + t, lod).rgb + textureLod(colortex6, uv - t, lod).rgb
-       + textureLod(colortex6, uv + vec2(t.x, -t.y), lod).rgb + textureLod(colortex6, uv + vec2(-t.x, t.y), lod).rgb;
-    return c / 16.0;
+    c += textureLod(colortex6, uv + vec2(t.x, 0.0), lod).rgb + textureLod(colortex6, uv - vec2(t.x, 0.0), lod).rgb
+       + textureLod(colortex6, uv + vec2(0.0, t.y), lod).rgb + textureLod(colortex6, uv - vec2(0.0, t.y), lod).rgb;
+    return c * 0.125;
 }
 
 void main() {

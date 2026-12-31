@@ -153,13 +153,14 @@ vec3 paintCloud(CloudLight L, vec3 p, vec3 dir, float od, float h, float t, bool
 void marchLayer(bool sea, vec3 ro, vec3 dir, float t0, float t1, float dither, int steps, bool cheap, CloudLight L, vec3 haze,
                 inout vec4 acc, inout vec2 depth) {
     if (t1 <= t0) return;
-    float fine = sea ? 5.0 : 13.0, grow = sea ? 0.013 : 0.0052;
-    float skip = sea ? 2.2 : 3.6;
+    float fine = sea ? 7.0 : 18.0, grow = sea ? 0.017 : 0.007;
+    float skip = sea ? 2.4 : 3.8;
     float t = t0 + dither * (fine + t0 * grow) * skip;
     int empty = 3;
     float stride = 0.0;
     vec2 column = vec2(0.0);
-    for (int i = 0; i < steps; i++) {
+    int maxSteps = min(steps, 48);
+    for (int i = 0; i < maxSteps; i++) {
         if (t > t1 || acc.a < 0.015) break;
         float ds = fine + t * grow;
         vec3 p = ro + dir * t + L.wind * (sea ? 0.4 : 1.0);
@@ -174,7 +175,7 @@ void marchLayer(bool sea, vec3 ro, vec3 dir, float t0, float t1, float dither, i
         float sigma = saturate(d * (sea ? 6.0 : 7.0)) * (sea ? 0.085 : 0.050);
         // Towards the light.
         float od = 0.0, l = sea ? 5.0 : 15.0, lt = 0.0;
-        int ln = cheap ? 3 : 5;
+        int ln = cheap ? 2 : 3;
         vec2 near = column;
         for (int k = 0; k < ln; k++) {
             lt += l;
@@ -219,7 +220,7 @@ vec4 renderClouds(vec3 ro, vec3 dir, float tMax, vec3 sunDir, float time, float 
     se.x = max(se.x, min(seaStart, 30.0));
     se.x = max(se.x, seaBegin(ro.y) / max(length(dir.xz), 0.05));       // nothing of it is nearer
     bool seaFirst = se.x <= cu.x;
-    int seaSteps = steps * 3 / 4;
+    int seaSteps = steps >> 1;
     if (seaFirst) marchLayer(true, ro, dir, se.x, se.y, dither, seaSteps, cheap, L, haze, acc, depth);
 #endif
     marchLayer(false, ro, dir, cu.x, cu.y, dither, steps, cheap, L, haze, acc, depth);

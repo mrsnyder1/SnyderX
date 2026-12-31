@@ -1,7 +1,7 @@
 #version 430
 // SnyderX - the sky panorama for reflections: every pixel is redrawn once in 32 frames.
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-const ivec3 workGroups = ivec3(24, 8, 1);
+const ivec3 workGroups = ivec3(16, 4, 1);
 
 #define NO_PANORAMA
 #include "/lib/common.glsl"
@@ -22,9 +22,9 @@ void main() {
     if (frameCounter > 64 && (frameCounter & 1) == 1) return;
     int f = (frameCounter > 64 ? frameCounter >> 1 : frameCounter) % 16;
     ivec2 px = ivec2(gl_GlobalInvocationID.xy) * 4 + ivec2(f & 3, (f >> 2) & 3);
-    px.x = px.x % 768;
-    if (px.y >= 256) return;
-    vec2 uv = (vec2(px) + 0.5) / vec2(768.0, 256.0);
+    px.x = px.x & 511;
+    if (px.y >= 128) return;
+    vec2 uv = (vec2(px) + 0.5) / vec2(512.0, 128.0);
     float az = (uv.x - 0.5) * TAU, el = uv.y * uv.y * 0.5 * PI;
     vec3 dir = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
     vec3 c;

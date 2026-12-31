@@ -53,4 +53,16 @@ float caustics(vec3 wp, vec3 lightDir, float time) {
     }
     return sum;
 }
+float causticsFast(vec3 wp, vec3 lightDir, float time) {
+    vec2 p = (wp.xz + lightDir.xz / max(lightDir.y, 0.35) * (SEA_LEVEL - wp.y)) * 0.42;
+    p += vec2(sin(p.y * 1.3 + time * 0.7), cos(p.x * 1.1 - time * 0.6)) * 0.28;
+    vec2 i = floor(p), f = p - i;
+    float d1 = 9.0, d2 = 9.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 o = vec2(x, y), h = hash22(i + o);
+        float d = length(o + 0.5 + 0.42 * sin(time * (0.7 + 0.5 * h.x) + h * TAU) - f);
+        if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d);
+    }
+    return pow(1.0 - smoothstep(0.0, 0.42, d2 - d1), 2.2) * 2.0;
+}
 #endif

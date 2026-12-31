@@ -18,7 +18,7 @@
 // ---------------- Sky ----------------
 #define CLOUDS 1                // [0 1]
 #define CLOUD_COVER 0.50        // [0.20 0.30 0.40 0.50 0.60 0.70 0.80]
-#define CLOUD_STEPS 96          // [48 64 96 128 160]
+#define CLOUD_STEPS 64          // [48 64 96 128 160]
 #define CLOUD_SPEED 1.00        // [0.00 0.50 1.00 2.00 4.00]
 #define CLOUD_SEA 1             // [0 1 2] 0 off, 1 beyond the edge of the land, 2 close by, filling the valleys
 #define CLOUD_COLORS 1.00       // [0.00 0.50 1.00 1.50] Iridescent colours in the clouds
@@ -68,19 +68,19 @@
 #define FOG_DENSITY 1.00        // [0.00 0.25 0.50 0.75 1.00 1.50 2.00 3.00]
 #define LAMP_HAZE 1.00          // [0.00 0.50 1.00 1.50 2.00 3.00]
 #define LIGHT_SHAFTS 1.00       // [0.00 0.50 1.00 1.50 2.00]
-#define FOG_STEPS 20            // [12 16 20 28 40]
+#define FOG_STEPS 16            // [12 16 20 28 40]
 
 // ---------------- Materials ----------------
 #define GLASS_FRAMES 0          // [0 1]
 #define REFLECTIONS 1           // [0 1]
 #define VOXEL_REFLECTIONS       // Reflections of what is off screen, traced through the voxel world
-#define REFLECTION_STEPS 32     // [16 24 32 48]
+#define REFLECTION_STEPS 24     // [16 24 32 48]
 #define RAIN_PUDDLES 1.00       // [0.00 0.50 1.00 1.50]
 #define PBR_PACK 1              // [0 1]
 #define WATER_WAVES 1.00        // [0.00 0.50 1.00 1.50 2.00]
 
 // ---------------- Performance ----------------
-#define VOXEL_SIZE 192          // [128 192 256]
+#define VOXEL_SIZE 128          // [128 192 256]
 
 #if VOXEL_SIZE == 128
     #define VOXEL_W 128

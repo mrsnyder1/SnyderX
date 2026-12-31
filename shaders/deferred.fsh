@@ -53,12 +53,13 @@ void main() {
         vec3 lc = sd.y > 0.0 ? underwaterLight(sunlight()) * mix(0.55, 1.0, smoothstep(0.05, 0.40, sd.y)) : moonlight() * 2.0;
         float end = min(depth >= 1.0 ? 48.0 : length(playerPos), 48.0);
         if (dir.y > 0.01 && cameraPosition.y < SEA_LEVEL) end = min(end, (SEA_LEVEL - cameraPosition.y) / dir.y);
-        float dth = ign(gl_FragCoord.xy, frameCounter), ds = end / float(FOG_STEPS);
+        int wSteps = min(FOG_STEPS, 8);
+        float dth = ign(gl_FragCoord.xy, frameCounter), ds = end / float(wSteps);
         vec3 sum = vec3(0.0);
-        for (int i = 0; i < FOG_STEPS; i++) {
+        for (int i = 0; i < wSteps; i++) {
             float t = (float(i) + dth) * ds;
             vec3 p = dir * t, wp = p + cameraPosition;
-            float c = caustics(vec3(wp.x, SEA_LEVEL - (SEA_LEVEL - wp.y), wp.z), ld, frameTimeCounter);
+            float c = causticsFast(vec3(wp.x, SEA_LEVEL - (SEA_LEVEL - wp.y), wp.z), ld, frameTimeCounter);
             sum += shadowSimple(p) * (0.10 + 1.6 * c * c) * waterTransmittance(t + max(SEA_LEVEL - wp.y, 0.0)) * ds;
         }
         float mu = dot(dir, normalize(ld + vec3(0.0, 0.5, 0.0)));
@@ -83,7 +84,7 @@ void main() {
     vec3 jungleShade = skyIrradianceSide() * vec3(0.16, 0.22, 0.25), jungleSun = lightColor * (0.42 + 1.3 * phaseMie(dot(dir, lightDir))) * (1.0 - 0.85 * rain);
     vec3 mistLight = mood(M_HORIZON) * vec3(1.15, 0.98, 0.92);
     float dither = ign(gl_FragCoord.xy, frameCounter);
-    int steps = FOG_STEPS;
+    int steps = min(FOG_STEPS, 8);
     // Samples bunch up near the camera where detail matters.
     vec3 scatter = vec3(0.0);
     float T = 1.0;

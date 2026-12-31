@@ -32,8 +32,9 @@ void main() {
     vec3 sunDir = normalize(mat3(gbufferModelViewInverse) * sunPosition);
     float dither = ign(gl_FragCoord.xy, frameCounter);
     vec2 halfSize = floor(screenSize() * 0.5);
-    // Clouds change slowly: each frame draws half of the picture anew, in blocks, and carries the other half over.
-    if (open && frameCounter > 8 && (((int(gl_FragCoord.x) >> 4) + (int(gl_FragCoord.y) >> 4) + frameCounter) & 1) == 0) {
+    // Clouds change slowly: each frame draws a quarter of the sky in 16x16 blocks and carries the rest over.
+    int tile = ((int(gl_FragCoord.x) >> 4) & 1) | (((int(gl_FragCoord.y) >> 4) & 1) << 1);
+    if (open && frameCounter > 8 && tile != (frameCounter & 3)) {
         float d0 = texture(colortex9, clamp(texcoord * halfSize, vec2(0.75), halfSize - 0.75) / screenSize()).r;
         vec2 from = reproject(dir * d0);
         if (all(greaterThan(from, vec2(0.004))) && all(lessThan(from, vec2(0.996)))) {
